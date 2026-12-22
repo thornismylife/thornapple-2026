@@ -185,7 +185,7 @@ function renderResult(row,isPreview=false){
  const grid=el("div","answer-grid");QUESTIONS.forEach(q=>grid.append(answerBlock(q,row[q.key],!!q.multiline)));card.append(grid);
  const logo=el("img","card-symbol");logo.src=LOGO;logo.alt="";card.append(logo);
  $("cardHost").replaceChildren(card);$("previewControls").hidden=!isPreview;$("resultControls").hidden=!own;showStatus("resultStatus","");
- const hideComments=isPreview||history.state?.recapJustRegistered===row.id;$("comments").hidden=hideComments;$("commentForm").hidden=own;if(!hideComments)openComments(row.id);
+ const hideComments=isPreview||location.hash.startsWith("#registered=")||history.state?.recapJustRegistered===row.id;$("comments").hidden=hideComments;$("commentForm").hidden=own;if(!hideComments)openComments(row.id);
 }
 async function showResult(id,version){
  current=null;$("comments").hidden=true;$("previewControls").hidden=true;$("resultControls").hidden=true;$("resultBack").setAttribute("aria-label","이전 화면");$("cardHost").replaceChildren();showStatus("resultStatus","연말결산을 불러오는 중…");
@@ -212,14 +212,14 @@ function route(){
  if(h==="write"){screen("write")}
  else if(h==="gallery"){screen("gallery");loadGallery(true,version)}
  else if(h==="preview"){if(draft){screen("result");renderResult(draft,true)}else{screen("write");location.hash="write"}}
- else if(h.startsWith("recap=")){screen("result");let id="";try{id=decodeURIComponent(h.slice(6))}catch{}showResult(id,version)}
+ else if(h.startsWith("recap=")||h.startsWith("registered=")){screen("result");let id="";try{id=decodeURIComponent(h.slice(h.indexOf("=")+1))}catch{}showResult(id,version)}
  else screen("home")
 }
 window.addEventListener("hashchange",route);
 $("resultBack").onclick=()=>{if(publishBusy)return;if(location.hash==="#preview"){go("write");return}if(history.state?.recapBack==="#gallery"){history.back();return}go("home")};
 $("galleryBack").onclick=()=>{
  const from=history.state?.recapBack;
- if(from===""||(typeof from==="string"&&from.startsWith("#recap=")&&uuid.test(from.slice(7)))){history.back();return}
+ if(from===""||(typeof from==="string"&&(from.startsWith("#recap=")||from.startsWith("#registered="))&&uuid.test(from.slice(from.indexOf("=")+1)))){history.back();return}
  go("home");
 };
 $("more").onclick=()=>loadGallery();
@@ -292,7 +292,7 @@ $("registerRecap").onclick=async()=>{
   registeredResult=result;rememberOwnCard(result);draft=null;
   $("recapForm").reset();for(const q of QUESTIONS){count($(q.key),q.max);if(q.multiline)$(q.key).style.height=""}count($("nickname"),20);showStatus("formStatus","");
   // Replace the preview entry so browser back cannot reopen a submitted draft.
-  const resultHash="#recap="+encodeURIComponent(result.id);
+  const resultHash="#registered="+encodeURIComponent(result.id);
   try{history.replaceState({recapJustRegistered:result.id},"",resultHash)}catch{location.hash=resultHash}
   route();
  }catch(e){showStatus("resultStatus","등록하지 못했어요. 연결 상태를 확인하거나 잠시 후 다시 시도해 주세요. 답변은 그대로 남아 있어요.",true)}
@@ -334,7 +334,7 @@ function commentCard(row,version){
  }
  older.onclick=()=>loadReplies();
  form.addEventListener("submit",async e=>{
-  e.preventDefault();if(!valid()||sending||commentPosting||!current||isOwnCard(current))return;
+  e.preventDefault();if(!valid()||sending||commentPosting||!current)return;
   const body=area.value.trim();if(!body||body.length>200){status.textContent="답글을 1~200자 사이로 작성해 주세요.";area.focus();return}
   sending=true;commentPosting=true;send.disabled=true;send.textContent="등록하는 중…";status.textContent="";
   try{const nickname=await resolveCommentName();if(!valid())return;await addComment({recap_id:row.recap_id,parent_id:row.id,nickname,body});if(valid()){area.value="";setOpen(false);await loadReplies(true)}}
