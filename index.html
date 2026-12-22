@@ -185,7 +185,7 @@ function renderResult(row,isPreview=false){
  const grid=el("div","answer-grid");QUESTIONS.forEach(q=>grid.append(answerBlock(q,row[q.key],!!q.multiline)));card.append(grid);
  const logo=el("img","card-symbol");logo.src=LOGO;logo.alt="";card.append(logo);
  $("cardHost").replaceChildren(card);$("previewControls").hidden=!isPreview;$("resultControls").hidden=!own;showStatus("resultStatus","");
- $("comments").hidden=isPreview;$("commentForm").hidden=own;if(!isPreview)openComments(row.id);
+ const hideComments=isPreview||history.state?.recapJustRegistered===row.id;$("comments").hidden=hideComments;$("commentForm").hidden=own;if(!hideComments)openComments(row.id);
 }
 async function showResult(id,version){
  current=null;$("comments").hidden=true;$("previewControls").hidden=true;$("resultControls").hidden=true;$("resultBack").setAttribute("aria-label","이전 화면");$("cardHost").replaceChildren();showStatus("resultStatus","연말결산을 불러오는 중…");
@@ -293,7 +293,7 @@ $("registerRecap").onclick=async()=>{
   $("recapForm").reset();for(const q of QUESTIONS){count($(q.key),q.max);if(q.multiline)$(q.key).style.height=""}count($("nickname"),20);showStatus("formStatus","");
   // Replace the preview entry so browser back cannot reopen a submitted draft.
   const resultHash="#recap="+encodeURIComponent(result.id);
-  try{history.replaceState(null,"",resultHash)}catch{location.hash=resultHash}
+  try{history.replaceState({recapJustRegistered:result.id},"",resultHash)}catch{location.hash=resultHash}
   route();
  }catch(e){showStatus("resultStatus","등록하지 못했어요. 연결 상태를 확인하거나 잠시 후 다시 시도해 주세요. 답변은 그대로 남아 있어요.",true)}
  finally{publishBusy=false;$("registerRecap").disabled=false;$("resultBack").disabled=false;$("registerRecap").textContent="결산 등록하기"}
