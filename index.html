@@ -376,14 +376,17 @@ async function createPng(row){
  function heading(t,cx,cy,size,tracking=0,color="#fff"){setCanvasFont(ctx,size);ctx.fillStyle=color;ctx.textAlign="left";let px=cx-textWidth(ctx,t,tracking)/2;for(const c of graphemes(t)){ctx.fillText(c,px,cy);px+=ctx.measureText(c).width+tracking}}
  symbol(540,165,160);heading("연말결산 카드",540,315,49,7);heading("✦ 2026 쏜애플 연말결산 ✦",540,515,46,5);
  const groups=[[0,1],[2,3],[4],[5]];
- // Fit all answers together, reserving real space for every heading and footer.
+ // Allocate compact upper rows and shared-size long answers; distribute remaining space dynamically.
  let plan=null;
- for(let scale=1;scale>=.40;scale-=.025){
-  const rows=groups.map(group=>group.map(i=>{const q=QUESTIONS[i],z=SHARE_ZONES[q.key],size=z.size*scale,spacing=z.tracking*size;setCanvasFont(ctx,size);const lines=wrapText(ctx,row[q.key]||"—",z.width,spacing);const metrics=lines.map(line=>ctx.measureText(line||"가"));const ascent=Math.max(size*.75,...metrics.map(m=>m.actualBoundingBoxAscent||0));const descent=Math.max(size*.25,...metrics.map(m=>m.actualBoundingBoxDescent||0));return {q,z,size,spacing,lines,pitch:Math.max(size*1.38,ascent+descent+2),ascent,descent}}));
-  const offsets=[65,65,65,65]; // underline at top+43; answer ink starts 22px below
-  const heights=rows.map((items,j)=>Math.max(...items.map(t=>t.ascent+t.descent+(t.lines.length-1)*t.pitch))+offsets[j]);
-  const total=heights.reduce((a,b)=>a+b,0);const spare=940-total;
-  if(spare>=84){const extra=Math.min(spare-84,180);plan={rows,heights,offsets,gaps:[28+extra/3,28+extra/3,28+extra/3]};break}
+ function measure(i,size){const q=QUESTIONS[i],z=SHARE_ZONES[q.key],spacing=z.tracking*size;setCanvasFont(ctx,size);const lines=wrapText(ctx,row[q.key]||"—",z.width,spacing);const metrics=lines.map(line=>ctx.measureText(line||"가"));const ascent=Math.max(size*.75,...metrics.map(m=>m.actualBoundingBoxAscent||0));const descent=Math.max(size*.25,...metrics.map(m=>m.actualBoundingBoxDescent||0));return {q,z,size,spacing,lines,pitch:Math.max(size*1.38,ascent+descent+2),ascent,descent}}
+ for(let shortSize=39;shortSize>=18&&!plan;shortSize-=1){
+  for(let longSize=34;longSize>=14;longSize-=.5){
+   const rows=groups.map(group=>group.map(i=>measure(i,i<4?shortSize:longSize)));
+   const offsets=[59,59,59,59];
+   const heights=rows.map((items,j)=>Math.max(...items.map(t=>t.ascent+t.descent+(t.lines.length-1)*t.pitch))+offsets[j]);
+   const spare=930-heights.reduce((a,b)=>a+b,0);
+   if(spare>=96){const extra=Math.min(spare-96,150);plan={rows,heights,offsets,gaps:[28+extra*.25,32+extra*.35,36+extra*.40]};break}
+  }
  }
  if(!plan)throw new Error("CARD_OVERFLOW");
  drawText(ctx,"<"+(row.nickname||ANONYMOUS_NAME)+">",SHARE_ZONES.nickname);
