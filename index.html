@@ -184,7 +184,7 @@ function renderResult(row,isPreview=false){
  const card=el("article","recap-card");card.append(el("h2","card-title","✦ 2026 쏜애플 연말결산 ✦"),el("p","card-name","<"+(row.nickname||ANONYMOUS_NAME)+">"));
  const grid=el("div","answer-grid");QUESTIONS.forEach(q=>grid.append(answerBlock(q,row[q.key],!!q.multiline)));card.append(grid);
  const logo=el("img","card-symbol");logo.src=LOGO;logo.alt="";card.append(logo);
- $("cardHost").replaceChildren(card);$("previewControls").hidden=!isPreview;$("resultControls").hidden=!own;showStatus("resultStatus","");
+ $("cardHost").replaceChildren(card);$("previewControls").hidden=!isPreview;$("resultControls").hidden=isPreview;$("shareLink").hidden=!own;$("resultControls").querySelector('[data-go="gallery"]').hidden=!own;showStatus("resultStatus","");
  const hideComments=isPreview||location.hash.startsWith("#registered=")||history.state?.recapJustRegistered===row.id;$("comments").hidden=hideComments;$("commentForm").hidden=own;if(!hideComments)openComments(row.id);
 }
 async function showResult(id,version){
