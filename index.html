@@ -379,11 +379,11 @@ async function createPng(row){
  // Fit all answers together, reserving real space for every heading and footer.
  let plan=null;
  for(let scale=1;scale>=.40;scale-=.025){
-  const rows=groups.map(group=>group.map(i=>{const q=QUESTIONS[i],z=SHARE_ZONES[q.key],size=z.size*scale,spacing=z.tracking*size;setCanvasFont(ctx,size);const lines=wrapText(ctx,row[q.key]||"—",z.width,spacing);return {q,z,size,spacing,lines,pitch:size*1.38}}));
-  const offsets=[48,48,60,60];
-  const heights=rows.map((items,j)=>Math.max(...items.map(t=>t.size*1.35+(t.lines.length-1)*t.pitch))+offsets[j]);
-  const total=heights.reduce((a,b)=>a+b,0);const spare=970-total;
-  if(spare>=84){const extra=Math.min(spare-84,180);plan={rows,heights,offsets,gaps:[24+extra*.10,30+extra*.35,30+extra*.55]};break}
+  const rows=groups.map(group=>group.map(i=>{const q=QUESTIONS[i],z=SHARE_ZONES[q.key],size=z.size*scale,spacing=z.tracking*size;setCanvasFont(ctx,size);const lines=wrapText(ctx,row[q.key]||"—",z.width,spacing);const metrics=lines.map(line=>ctx.measureText(line||"가"));const ascent=Math.max(size*.75,...metrics.map(m=>m.actualBoundingBoxAscent||0));const descent=Math.max(size*.25,...metrics.map(m=>m.actualBoundingBoxDescent||0));return {q,z,size,spacing,lines,pitch:Math.max(size*1.38,ascent+descent+2),ascent,descent}}));
+  const offsets=[65,65,65,65]; // underline at top+43; answer ink starts 22px below
+  const heights=rows.map((items,j)=>Math.max(...items.map(t=>t.ascent+t.descent+(t.lines.length-1)*t.pitch))+offsets[j]);
+  const total=heights.reduce((a,b)=>a+b,0);const spare=940-total;
+  if(spare>=84){const extra=Math.min(spare-84,180);plan={rows,heights,offsets,gaps:[28+extra/3,28+extra/3,28+extra/3]};break}
  }
  if(!plan)throw new Error("CARD_OVERFLOW");
  drawText(ctx,"<"+(row.nickname||ANONYMOUS_NAME)+">",SHARE_ZONES.nickname);
@@ -393,7 +393,7 @@ async function createPng(row){
    const label=String(QUESTIONS.indexOf(t.q)+1).padStart(2,"0")+". "+t.q.title;
    heading(label,t.z.x,top+34,34,-1,"#999");const tw=textWidth(ctx,label,-1);ctx.strokeStyle="#888";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(t.z.x-tw/2,top+43);ctx.lineTo(t.z.x+tw/2,top+43);ctx.stroke();
    setCanvasFont(ctx,t.size);ctx.fillStyle="#fff";ctx.textAlign="left";
-   t.lines.forEach((line,i)=>{let px=t.z.x-textWidth(ctx,line,t.spacing)/2;const py=top+plan.offsets[j]+t.size+i*t.pitch;for(const c of graphemes(line)){ctx.fillText(c,px,py);px+=ctx.measureText(c).width+t.spacing}});
+   t.lines.forEach((line,i)=>{let px=t.z.x-textWidth(ctx,line,t.spacing)/2;const py=top+plan.offsets[j]+t.ascent+i*t.pitch;for(const c of graphemes(line)){ctx.fillText(c,px,py);px+=ctx.measureText(c).width+t.spacing}});
   }
   top+=plan.heights[j]+(plan.gaps[j]||0);
  }
