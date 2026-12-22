@@ -371,7 +371,11 @@ async function createPng(row){
  const [texture,photo,logo]=await Promise.all([loadImage(asset("--texture")),loadImage(asset("--dark-bg")),loadImage(LOGO)]);
  ctx.fillStyle="#050505";ctx.fillRect(0,0,1080,1920);ctx.drawImage(texture,0,0,1080,1920);
  const card=$("cardHost").querySelector(".recap-card");if(!card)throw Error("CARD_MISSING");
- const bounds=card.getBoundingClientRect();const scale=Math.min(910/bounds.width,1410/bounds.height);const w=bounds.width*scale,h=bounds.height*scale,x=(1080-w)/2,y=390+(1410-h)/2;
+ await document.fonts.ready;
+ // Use the actual rendered card geometry, including the browser's line breaks.
+ const bounds=card.getBoundingClientRect();
+ const scale=Math.min(910/bounds.width,1410/bounds.height);
+ const w=bounds.width*scale,h=bounds.height*scale,x=(1080-w)/2,y=390+(1410-h)/2;
  function symbol(cx,cy,size){ctx.drawImage(logo,cx-size/2,cy-size/2,size,size)}
  function heading(t,cx,cy,size,tracking=0){setCanvasFont(ctx,size);ctx.fillStyle="#fff";ctx.textAlign="left";let px=cx-textWidth(ctx,t,tracking)/2;for(const c of graphemes(t)){ctx.fillText(c,px,cy);px+=ctx.measureText(c).width+tracking}}
  symbol(540,165,160);heading("연말결산 카드",540,315,49,7);
@@ -382,10 +386,16 @@ async function createPng(row){
   const style=getComputedStyle(node);ctx.font=style.fontWeight+" "+style.fontSize+" "+style.fontFamily;ctx.textBaseline="alphabetic";ctx.textAlign="left";ctx.fillStyle=style.color;
   const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);let text;
   while(text=walker.nextNode()){
-   let offset=0;for(const ch of graphemes(text.data)){
-    const range=document.createRange();range.setStart(text,offset);offset+=ch.length;range.setEnd(text,offset);const rect=range.getBoundingClientRect();if(!rect.width||!rect.height||!ch.trim())continue;
-    const m=ctx.measureText(ch),size=parseFloat(style.fontSize),asc=m.fontBoundingBoxAscent??size*.8,desc=m.fontBoundingBoxDescent??size*.2;
-    ctx.fillText(ch,rect.left-bounds.left,rect.top-bounds.top+(rect.height-asc-desc)/2+asc);
+   let offset=0;const lines=[];
+   for(const ch of graphemes(text.data)){
+    const range=document.createRange();range.setStart(text,offset);offset+=ch.length;range.setEnd(text,offset);const r=range.getBoundingClientRect();if(!r.width||!r.height)continue;
+    let line=lines.find(l=>Math.abs(l.top-r.top)<0.5);if(!line){line={top:r.top,height:r.height,left:r.left,right:r.right,chars:[]};lines.push(line)}
+    line.left=Math.min(line.left,r.left);line.right=Math.max(line.right,r.right);line.chars.push({ch,x:r.left});
+   }
+   for(const line of lines){
+    const m=ctx.measureText("가Ag"),size=parseFloat(style.fontSize),asc=m.fontBoundingBoxAscent??size*.8,desc=m.fontBoundingBoxDescent??size*.2;
+    const baseline=line.top-bounds.top+(line.height-asc-desc)/2+asc;
+    for(const c of line.chars)if(c.ch.trim())ctx.fillText(c.ch,c.x-bounds.left,baseline);
    }
   }
   if(node.classList.contains("answer-label")){const r=node.getBoundingClientRect();ctx.fillStyle=style.borderBottomColor;ctx.fillRect(r.left-bounds.left,r.bottom-bounds.top-parseFloat(style.borderBottomWidth),r.width,parseFloat(style.borderBottomWidth));}
@@ -396,7 +406,7 @@ async function createPng(row){
 }
 $("saveImage").onclick=async()=>{
  if(!current)return;const row=current;$("saveImage").disabled=true;showStatus("resultStatus","이미지를 만드는 중…");
- try{const blob=await createPng(row);const fileName="2026-쏜애플-연말결산.png";const url=URL.createObjectURL(blob);const a=el("a");a.href=url;a.download=fileName;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);showStatus("resultStatus","이미지 다운로드를 시작했어요. 다운로드 또는 사진 앱을 확인해 주세요.")}
+ try{const blob=await createPng(row);const fileName="2026-쏜애플-연말결산-v2.png";const url=URL.createObjectURL(blob);const a=el("a");a.href=url;a.download=fileName;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);showStatus("resultStatus","이미지 다운로드를 시작했어요. 다운로드 또는 사진 앱을 확인해 주세요.")}
  catch(e){showStatus("resultStatus",e.message==="CARD_OVERFLOW"?"답변이 너무 길어 공유 이미지로 저장할 수 없어요.":"이미지 저장에 실패했어요. 다시 시도해 주세요.",true)}
  finally{$("saveImage").disabled=false}
 };
