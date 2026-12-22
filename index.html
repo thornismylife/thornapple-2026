@@ -225,13 +225,13 @@ $("galleryBack").onclick=()=>{
 $("more").onclick=()=>loadGallery();
 const FONT='"HeirofLight","Noto Serif KR","AppleMyungjo","Batang",serif';
 const SHARE_ZONES={
- nickname:{x:540,y:246.8,width:760,bottom:298,size:35.67,min:19,tracking:.2,one:true},
- song:{x:339.6,y:415.4,width:350,bottom:505,size:35.67,min:18,tracking:-.05},
- discovery:{x:740.4,y:415.4,width:350,bottom:505,size:35.67,min:18,tracking:-.05},
- concert:{x:338.8,y:620.5,width:350,bottom:711,size:35.67,min:18,tracking:-.05},
- live:{x:739.7,y:620.5,width:350,bottom:711,size:35.67,min:18,tracking:-.05},
- lyric:{x:540,y:820.6,width:854,bottom:950,size:30.58,min:18,tracking:-.05,line:1.5},
- wish:{x:540,y:1063.8,width:854,bottom:1197,size:30.58,min:18,tracking:-.05,line:1.5}
+ nickname:{x:540,y:622,width:790,bottom:675,size:39,min:19,tracking:.2,one:true},
+ song:{x:330,y:850,width:365,bottom:970,size:39,min:18,tracking:-.05},
+ discovery:{x:750,y:850,width:365,bottom:970,size:39,min:18,tracking:-.05},
+ concert:{x:330,y:1080,width:365,bottom:1190,size:39,min:18,tracking:-.05},
+ live:{x:750,y:1080,width:365,bottom:1190,size:39,min:18,tracking:-.05},
+ lyric:{x:540,y:1310,width:800,bottom:1415,size:34,min:18,tracking:-.05,line:1.35},
+ wish:{x:540,y:1530,width:800,bottom:1725,size:34,min:18,tracking:-.05,line:1.35}
 };
 const graphemes=s=>typeof Intl.Segmenter==="function"?Array.from(new Intl.Segmenter("ko",{granularity:"grapheme"}).segment(s),x=>x.segment):Array.from(s);
 function setCanvasFont(ctx,size){ctx.font="700 "+size+"px "+FONT;ctx.textBaseline="alphabetic"}
@@ -365,7 +365,20 @@ $("commentForm").addEventListener("submit",async e=>{
  finally{commentPosting=false;$("commentSubmit").disabled=false;$("commentSubmit").textContent="댓글 등록하기"}
 });
 function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})}
-async function createPng(row){await ensureFont();const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1350;const ctx=canvas.getContext("2d");const img=await loadImage(SHARE_TEMPLATE);ctx.drawImage(img,0,0,1080,1350);for(const [key,zone] of Object.entries(SHARE_ZONES))drawText(ctx,key==="nickname"?"<"+(row.nickname||ANONYMOUS_NAME)+">":row[key]||"—",zone);return await new Promise((res,rej)=>canvas.toBlob(blob=>blob?res(blob):rej(Error("PNG")),"image/png"))}
+async function createPng(row){
+ await ensureFont();const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1920;const ctx=canvas.getContext("2d");
+ const css=getComputedStyle(document.documentElement);const asset=k=>css.getPropertyValue(k).trim().replace(/^url\(["']?|["']?\)$/g,"");
+ const [texture,photo,logo]=await Promise.all([loadImage(asset("--texture")),loadImage(asset("--dark-bg")),loadImage(LOGO)]);
+ ctx.fillStyle="#050505";ctx.fillRect(0,0,1080,1920);ctx.drawImage(texture,0,0,1080,1920);
+ const x=85,y=390,w=910,h=1410,r=48;
+ ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.clip();ctx.fillStyle="#050505";ctx.fillRect(x,y,w,h);const ph=w*photo.height/photo.width;ctx.drawImage(photo,x,y+h-ph,w,ph);ctx.restore();ctx.strokeStyle="#ddd";ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.stroke();
+ function symbol(cx,cy,size){ctx.drawImage(logo,cx-size/2,cy-size/2,size,size)}
+ function heading(t,cx,cy,size,tracking=0,color="#fff"){setCanvasFont(ctx,size);ctx.fillStyle=color;ctx.textAlign="left";let px=cx-textWidth(ctx,t,tracking)/2;for(const c of graphemes(t)){ctx.fillText(c,px,cy);px+=ctx.measureText(c).width+tracking}}
+ symbol(540,165,160);heading("연말결산 카드",540,315,49,7);heading("✦ 2026 쏜애플 연말결산 ✦",540,515,46,5);
+ const labelY=[755,755,985,985,1215,1435];QUESTIONS.forEach((q,i)=>{const z=SHARE_ZONES[q.key],t=String(i+1).padStart(2,"0")+". "+q.title;heading(t,z.x,labelY[i],34,-1,"#999");const tw=textWidth(ctx,t,-1);ctx.strokeStyle="#888";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(z.x-tw/2,labelY[i]+9);ctx.lineTo(z.x+tw/2,labelY[i]+9);ctx.stroke()});
+ for(const [key,zone] of Object.entries(SHARE_ZONES))drawText(ctx,key==="nickname"?"<"+(row.nickname||ANONYMOUS_NAME)+">":row[key]||"—",zone);
+ symbol(540,1740,76);return await new Promise((res,rej)=>canvas.toBlob(blob=>blob?res(blob):rej(Error("PNG")),"image/png"))
+}
 $("saveImage").onclick=async()=>{
  if(!current)return;const row=current;$("saveImage").disabled=true;showStatus("resultStatus","이미지를 만드는 중…");
  try{const blob=await createPng(row);const fileName="2026-쏜애플-연말결산.png";const url=URL.createObjectURL(blob);const a=el("a");a.href=url;a.download=fileName;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);showStatus("resultStatus","이미지 다운로드를 시작했어요. 다운로드 또는 사진 앱을 확인해 주세요.")}
